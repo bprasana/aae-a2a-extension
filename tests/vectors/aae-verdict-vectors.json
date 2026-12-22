@@ -1,0 +1,91 @@
+{
+  "profile": "https://moltrust.ch/extensions/aae/v1",
+  "draft": "draft-kroehl-agentic-trust-aae-02",
+  "note": "Data only. No implementation has run AAE-V3. The request_digest values in AAE-V1 and AAE-V2 are the profile's published values for these request parts, recomputed from the jcs_octets below and matched during drafting.",
+  "vectors": [
+    {
+      "id": "AAE-V1",
+      "kind": "positive",
+      "description": "Delegated AAE, parent supplied inline, request inside the parent's cap. The accepted case of the profile's paired example.",
+      "request_part": {
+        "skill": "place-order",
+        "transaction": {
+          "amount": 80,
+          "currency": "EUR",
+          "items": [{"sku": "DESK-02", "qty": 1}]
+        }
+      },
+      "jcs_octets": "{\"skill\":\"place-order\",\"transaction\":{\"amount\":80,\"currency\":\"EUR\",\"items\":[{\"qty\":1,\"sku\":\"DESK-02\"}]}}",
+      "request_digest": "sha256:97ff82c176abd81ff1260c0885e3e25c2e651f153c6f4bcb8c6263e77d55198b",
+      "presentation": {
+        "delegated": true,
+        "parent_in_ancestor_jws": true,
+        "mandate_cap": {"amount": 500, "currency": "EUR"},
+        "chain": "child actions a subset of the parent's, validity inside the parent's, depth within the parent's remaining depth"
+      },
+      "expected": {
+        "verdict": "ACCEPT",
+        "steps_passed": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "skill_invoked": true,
+        "task_state": "TASK_STATE_COMPLETED or TASK_STATE_FAILED, per the skill's own outcome",
+        "receipt_request_digest": "sha256:97ff82c176abd81ff1260c0885e3e25c2e651f153c6f4bcb8c6263e77d55198b"
+      }
+    },
+    {
+      "id": "AAE-V2",
+      "kind": "negative_control",
+      "description": "Same skill and cap as AAE-V1, request above the cap. The rejected case of the profile's paired example.",
+      "request_part": {
+        "skill": "place-order",
+        "transaction": {"amount": 900, "currency": "EUR"}
+      },
+      "jcs_octets": "{\"skill\":\"place-order\",\"transaction\":{\"amount\":900,\"currency\":\"EUR\"}}",
+      "request_digest": "sha256:edf9dc35873b6b0f0c46f8aeead5193a7dc97bcdecc6116ae68899b75e0e86d6",
+      "presentation": {
+        "delegated": true,
+        "parent_in_ancestor_jws": true,
+        "mandate_cap": {"amount": 500, "currency": "EUR"}
+      },
+      "expected": {
+        "verdict": "REJECT",
+        "step": 7,
+        "step_name": "constraints",
+        "reason_code": "max_transaction_value_exceeded",
+        "skill_invoked": false,
+        "task_state": "TASK_STATE_REJECTED",
+        "result_request_digest": "sha256:edf9dc35873b6b0f0c46f8aeead5193a7dc97bcdecc6116ae68899b75e0e86d6"
+      }
+    },
+    {
+      "id": "AAE-V3",
+      "kind": "parent_unresolvable",
+      "description": "The AAE-V1 request under a delegated AAE whose parent is named by delegator_aae_hash and delegator_aae_uri but is not supplied in ancestor_jws. The server does not dereference the URI, so the parent cannot be resolved from the record supplied and subset cannot be established.",
+      "request_part": {
+        "skill": "place-order",
+        "transaction": {
+          "amount": 80,
+          "currency": "EUR",
+          "items": [{"sku": "DESK-02", "qty": 1}]
+        }
+      },
+      "jcs_octets": "{\"skill\":\"place-order\",\"transaction\":{\"amount\":80,\"currency\":\"EUR\",\"items\":[{\"qty\":1,\"sku\":\"DESK-02\"}]}}",
+      "request_digest": "sha256:97ff82c176abd81ff1260c0885e3e25c2e651f153c6f4bcb8c6263e77d55198b",
+      "presentation": {
+        "delegated": true,
+        "parent_in_ancestor_jws": false,
+        "parent_named_by": ["delegator_aae_hash", "delegator_aae_uri"],
+        "mandate_cap": {"amount": 500, "currency": "EUR"}
+      },
+      "expected": {
+        "verdict": "NOT_EVALUABLE",
+        "step": 9,
+        "step_name": "delegation_chain",
+        "reason_code": "parent_aae_not_supplied",
+        "skill_invoked": false,
+        "task_proceeds": false,
+        "result_request_digest": "sha256:97ff82c176abd81ff1260c0885e3e25c2e651f153c6f4bcb8c6263e77d55198b",
+        "under_current_profile_text": "REJECT at step 9 with the same reason_code. This vector pins the proposed reporting, not the current text."
+      }
+    }
+  ]
+}
