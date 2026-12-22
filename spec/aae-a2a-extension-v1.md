@@ -430,14 +430,22 @@ step:
     reject an AAE with a required `rate_limit` (-02 §2.3).
 - **Step 8, revocation**: per -02 §2.4 and §5 step 8. -02 §5.2 defers
   revocation lookup until a relying party has an egress path that constrains
-  outbound requests; a server without one MUST reject an AAE carrying
-  `revocation_check` (fail closed, `revocation_status_indeterminate`).
+  outbound requests; a server without one MUST NOT accept an AAE carrying
+  `revocation_check`. It fails closed and reports the result as
+  NOT_EVALUABLE (Section 8.2, `revocation_status_indeterminate`): the
+  status could not be established, which is not a finding that the
+  envelope is revoked.
 - **Step 9, delegation chain**: per -02 §3 and §5 step 9, with the ancestors
   taken only from `ancestor_jws`. The server MUST NOT dereference
   `delegator_aae_uri` (-02 §5.2). It MUST bound the supplied material before
   verifying it, MUST accept at least 16 ancestors, MUST index them by
   Verifiable Credential `id`, MUST reject duplicate ids, and MUST apply the
-  narrowing rules including grant attenuation.
+  narrowing rules including grant attenuation. If the presented AAE is
+  delegated and its parent is not among the supplied ancestors, the chain
+  cannot be completed from the record supplied. The server MUST NOT invoke
+  the skill and reports the result as NOT_EVALUABLE (Section 8.2,
+  `parent_aae_not_supplied`): whether the child's scope sits inside the
+  parent's cannot be established, which is not a finding that it does not.
 
 Then the server applies issuer acceptance (Section 7.5) to the root of the
 chain. If all of this passes, the presentation is accepted: the server
@@ -546,17 +554,35 @@ and nothing in the ratification message can change it.
 In the gRPC and HTTP+JSON bindings the same errors map per A2A §5.4, and
 `reason_code` travels in the `google.rpc.ErrorInfo` metadata the same way.
 
-### 8.2 Rejection
+### 8.2 Rejection and NOT_EVALUABLE
 
 A failed AAE verification is an authorization decision, not a protocol error:
 the server has decided not to perform the task. The server MUST move the task
-to `TASK_STATE_REJECTED` (A2A §4.1.3) and MUST NOT perform the skill. It MUST
-put the following object as `result` both in
+to `TASK_STATE_REJECTED` (A2A §4.1.3) and MUST NOT perform the skill.
+
+The result carries one of two verdicts. `REJECT` states that a step
+failed on a fact the record settles: the signature does not verify, the
+window has closed, the action is not in the mandate, a constraint is
+exceeded, the envelope is revoked, a child widens its parent.
+`NOT_EVALUABLE` states that a step could not be completed because an
+input the decision turns on is missing from the record supplied, and no
+fact in that record settles it either way. Two cases are defined:
+step 9 with `parent_aae_not_supplied`, where the delegation parent is
+not in `ancestor_jws` and `delegator_aae_uri` is not dereferenced, and
+step 8 with `revocation_status_indeterminate`, where the revocation
+status cannot be established. NOT_EVALUABLE is not a softer REJECT. A
+REJECT states that the mandate does not authorize the request.
+NOT_EVALUABLE states that the receiver cannot tell, and an auditor
+reading the record later can tell the two apart. Where the missing
+input later arrives, the same request is a new presentation and is
+decided on its own record.
+
+The server MUST put the following object as `result` both in
 `Task.status.message.metadata[URI]` and in `Task.metadata[URI]`:
 
 | Member | Type | Meaning |
 | :-- | :-- | :-- |
-| `verdict` | string | `"REJECT"` |
+| `verdict` | string | `"REJECT"` or `"NOT_EVALUABLE"` |
 | `draft` | string | The AAE revision verified against. |
 | `step` | integer | The -02 §5 step that failed (1-9), or `0` for a check this profile defines (Sections 7.1 item 2, 7.2 item 1, 7.3, 7.5). |
 | `step_name` | string | `profile`, `signature`, `payload_schema`, `temporal_validity`, `subject_binding`, `single_use`, `action`, `constraints`, `revocation`, `delegation_chain` for steps 0-9. |
@@ -680,7 +706,11 @@ The digest above is that of the request part
 
 `reason_code` values are lowercase snake_case. A server MAY use codes not
 listed here; a client MUST treat an unknown code as a rejection at the stated
-step.
+step. The two NOT_EVALUABLE codes,
+`revocation_status_indeterminate` at step 8 and
+`parent_aae_not_supplied` at step 9, are reported with verdict
+`NOT_EVALUABLE` (Section 8.2). Every other code in the table is reported
+with verdict `REJECT`.
 
 | Step | Codes |
 | :-- | :-- |
