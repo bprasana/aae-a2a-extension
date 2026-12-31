@@ -569,8 +569,8 @@ input the decision turns on is missing from the record supplied, and no
 fact in that record settles it either way. Two cases are defined:
 step 9 with `parent_aae_not_supplied`, where the delegation parent is
 not in `ancestor_jws` and `delegator_aae_uri` is not dereferenced, and
-step 8 with `revocation_status_indeterminate`, where the revocation
-status cannot be established. NOT_EVALUABLE is not a softer REJECT. A
+step 8 with `revocation_status_indeterminate`, or at step 9 for an
+ancestor, where the revocation status cannot be established. NOT_EVALUABLE is not a softer REJECT. A
 REJECT states that the mandate does not authorize the request.
 NOT_EVALUABLE states that the receiver cannot tell, and an auditor
 reading the record later can tell the two apart. Where the missing
@@ -707,8 +707,8 @@ The digest above is that of the request part
 `reason_code` values are lowercase snake_case. A server MAY use codes not
 listed here; a client MUST treat an unknown code as a rejection at the stated
 step. The two NOT_EVALUABLE codes,
-`revocation_status_indeterminate` at step 8 and
-`parent_aae_not_supplied` at step 9, are reported with verdict
+`revocation_status_indeterminate` at step 8, or at step 9 for an
+ancestor, and `parent_aae_not_supplied` at step 9, are reported with verdict
 `NOT_EVALUABLE` (Section 8.2). Every other code in the table is reported
 with verdict `REJECT`.
 
@@ -823,8 +823,8 @@ relayed response fails condition (d) at the other relying party.
 
 Revocation lookup, ancestor retrieval by URI, outbound DID resolution and
 delegated signing authority case (b) are deferred by -02 §5.2. A server that
-implements this version rejects in all four cases rather than skipping the
-check. Issuers who rely on revocation should keep `not_after` short (-02 §7.1).
+implements this version does not accept in any of the four cases and does not
+skip the check; Section 8.2 states which verdict it reports. Issuers who rely on revocation should keep `not_after` short (-02 §7.1).
 
 ### 10.5 Transport and Card Integrity
 
