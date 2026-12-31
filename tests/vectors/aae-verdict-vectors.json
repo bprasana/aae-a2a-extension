@@ -84,7 +84,7 @@
         "skill_invoked": false,
         "task_proceeds": false,
         "result_request_digest": "sha256:97ff82c176abd81ff1260c0885e3e25c2e651f153c6f4bcb8c6263e77d55198b",
-        "under_current_profile_text": "REJECT at step 9 with the same reason_code. This vector pins the proposed reporting, not the current text."
+        "under_previous_profile_text": "REJECT at step 9 with the same reason_code."
       }
     }
   ]
